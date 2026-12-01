@@ -1,23 +1,27 @@
 import { useEffect, useState } from "react";
 import { ref, onValue } from "firebase/database";
-import { Archive, Crown } from "lucide-react";
+import { Archive, Crown, Trophy } from "lucide-react";
 import Layout from "../components/Layout";
 import Loading from "../components/Loading";
 import Card from "../components/ui/Card";
 import RankRow from "../components/ui/RankRow";
 import { database } from "../services/firebase";
 import { useAuth } from "../context/AuthContext";
+import { idsDosTitulosAtuais } from "../utils/trofeus";
 import { formatarPontos, formatarPosicao, plural } from "../utils/texto";
 
 export default function Temporadas() {
   const { user } = useAuth();
   const [temporadas, setTemporadas] = useState(null);
+  const [atuais, setAtuais] = useState(() => new Set());
 
   useEffect(() => {
     return onValue(
       ref(database, "temporadas"),
       (snap) => {
-        const lista = Object.values(snap.val() || {}).sort((a, b) => (b.arquivadoEm || 0) - (a.arquivadoEm || 0));
+        const dados = snap.val() || {};
+        setAtuais(idsDosTitulosAtuais(dados));
+        const lista = Object.values(dados).sort((a, b) => (b.arquivadoEm || 0) - (a.arquivadoEm || 0));
         setTemporadas(lista);
       },
       (err) => {
@@ -52,7 +56,10 @@ export default function Temporadas() {
               const campeoes = ids.size ? ranking.filter((r) => ids.has(r.uid)) : ranking.slice(0, 1);
               return (
                 <Card as="article" key={t.id}>
-                  <h3 className="linha-icone temporada-titulo">{t.nome}</h3>
+                  <h3 className="linha-icone temporada-titulo">
+                    <Trophy size={18} className="temporada-taca" aria-hidden="true" /> {t.nome}
+                    {atuais.has(t.id) && <span className="selo-atual">Atual campeão</span>}
+                  </h3>
                   {campeoes.length > 0 && (
                     <p className="temporada-campeao linha-icone">
                       <Crown size={16} /> {campeoes.length > 1 ? "Campeões" : "Campeão"}: {campeoes.map((c) => c.nome).join(", ")} ·{" "}

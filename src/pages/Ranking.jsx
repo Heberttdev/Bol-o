@@ -10,12 +10,15 @@ import { useAuth } from "../context/AuthContext";
 import { competicaoDoJogo, competicoesEmAndamento } from "../utils/temporada";
 import { Trophy, Medal, Crown, Loader2, Share2, TrendingUp, TrendingDown, Search } from "lucide-react";
 import Avatar from "../components/Avatar";
+import { SeloTrofeus } from "../components/Trofeus";
+import { useTrofeus } from "../hooks/useTrofeus";
 
 export default function Ranking() {
   const { user } = useAuth();
+  const trofeus = useTrofeus();
   const [ranking, setRanking] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [infoEvolucao, setInfoEvolucao] = useState(null);
+  const [evolucoes, setEvolucoes] = useState(null);
   const [busca, setBusca] = useState("");
   const [modo, setModo] = useState("geral");
   const [competicao, setCompeticao] = useState("Todas");
@@ -91,8 +94,26 @@ export default function Ranking() {
 
       listaRanking.sort((a, b) => b.pontos - a.pontos || b.exatos - a.exatos || a.nome.localeCompare(b.nome));
       setRanking(listaRanking);
-      setCompeticoes(competicoesEmAndamento({ jogos, resultados }));
-      if (user) setInfoEvolucao(evolucao);
+      const emAndamento = competicoesEmAndamento({ jogos, resultados });
+      setCompeticoes(emAndamento);
+      if (user) {
+        const porCompeticao = { Todas: evolucao };
+        emAndamento.forEach((c) => {
+          const daCompeticao = (jogoId) => competicaoDoJogo(jogoId, jogos[jogoId]) === c;
+          const betsDaCompeticao = {};
+          Object.entries(bets).forEach(([uid, palpites]) => {
+            betsDaCompeticao[uid] = Object.fromEntries(Object.entries(palpites || {}).filter(([id]) => daCompeticao(id)));
+          });
+          porCompeticao[c] = montarEvolucao({
+            users,
+            bets: betsDaCompeticao,
+            resultados,
+            jogos: listaJogos.filter((j) => daCompeticao(j.id)),
+            uid: user.uid,
+          });
+        });
+        setEvolucoes(porCompeticao);
+      }
       setFaseAtual(evolucao.faseAtual);
       setRotuloFase(evolucao.rotuloFaseAtual);
 
@@ -171,6 +192,7 @@ export default function Ranking() {
         })
         .sort((a, b) => b.pontos - a.pontos || b.exatos - a.exatos || a.nome.localeCompare(b.nome))
     : ranking;
+  const infoEvolucao = evolucoes ? evolucoes[competicaoAtiva] || evolucoes.Todas : null;
   const tituloCompeticao = competicaoAtiva === "Todas" ? "" : ` · ${competicaoAtiva}`;
   const minhaPosicao = rankingExibido.findIndex((u) => u.uid === user?.uid) + 1;
   const meusDados = rankingExibido[minhaPosicao - 1];
@@ -269,7 +291,7 @@ export default function Ranking() {
               <section className="evo-card" ref={graficoRef}>
                 <div className="evo-top">
                   <h3>
-                    <TrendingUp size={16} /> Sua evolução
+                    <TrendingUp size={16} /> Sua evolução{tituloCompeticao}
                   </h3>
                   {infoEvolucao.delta != null && infoEvolucao.delta !== 0 && (
                     <span className={`delta-badge ${infoEvolucao.delta > 0 ? "up" : "down"}`}>
@@ -282,7 +304,7 @@ export default function Ranking() {
                 <div className="evo-resumo">
                   <div className="evo-resumo-pos">
                     <strong>{formatarPosicao(infoEvolucao.posicaoTotal)}</strong>
-                    <span>posição geral</span>
+                    <span>{competicaoAtiva === "Todas" ? "posição geral" : `posição na ${competicaoAtiva}`}</span>
                   </div>
                   <div className="evo-resumo-atual">
                     {infoEvolucao.faseAtual ? (
@@ -435,6 +457,7 @@ export default function Ranking() {
                           (você)
                         </span>
                       )}
+                      <SeloTrofeus titulos={trofeus[usuario.uid]} />
                       {usuario.exatos > 0 && (
                         <span style={{ display: "block", fontSize: "var(--fs-12)", color: "var(--text-soft)", fontWeight: 500 }}>
                           {plural(usuario.exatos, "placar exato", "placares exatos")}

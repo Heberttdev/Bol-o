@@ -177,4 +177,6 @@ Os IDs do Brasileirão não têm ano (`seriea-r1-casa-fora`), então a temporada
 3. Na virada de temporada, no mesmo card: **Tirar do ranking** (`limparDoRanking`) atualiza `arquivo/{id}` e remove do ativo jogos, resultados, `bets` e `palpitesPorJogo` daquele campeonato numa escrita única; marca `temporadas/{id}/removidoDoAtivoEm`. IDs legados com data (`20261026-...`) sem jogo no banco contam como Série A.
 4. Só então importe a temporada nova. A importação recusa jogos cujo ID já existe com data de outro ano (`colisoesDeTemporada`).
 
+**Troféus:** derivados de `temporadas/{id}/campeoes` (sem nó novo no banco) por `utils/trofeus.js` + `hooks/useTrofeus.js`. A temporada mais recente de cada competição marca o **atual campeão**. Aparecem no Ranking (selo ao lado do nome), no Perfil (Sala de troféus) e em `/temporadas`.
+
 `gerar-jogos.js` mescla com o `brasileirao.json` e o `escudos.js` existentes (a API só devolve a rodada atual).

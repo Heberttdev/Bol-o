@@ -2930,3 +2930,27 @@ body { background: var(--bg); color: var(--text); }
 .temporada-aviso { margin: 0; font-size: var(--fs-12); color: var(--c-danger); }
 .temporada-ajuda { margin-bottom: 16px; }
 .chips-ranking { margin-bottom: 12px; }
+
+/* ===================== Troféus ===================== */
+.temporada-taca { color: var(--c-gold); flex-shrink: 0; }
+.selo-trofeus { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-left: 6px; vertical-align: middle; }
+.rank-name > .selo-trofeus { display: flex; margin: 2px 0 0; overflow: hidden; }
+.selo-trofeus-taca { display: inline-flex; align-items: center; gap: 2px; color: var(--c-gold); font-size: var(--fs-12); font-weight: var(--fw-bold); }
+.selo-atual {
+  display: inline-flex; align-items: center; padding: 1px 8px; border-radius: var(--r-pill);
+  background: color-mix(in srgb, var(--c-gold) 16%, transparent); color: var(--c-gold);
+  font-size: var(--fs-12); font-weight: var(--fw-bold); white-space: nowrap;
+}
+.temporada-titulo .selo-atual { margin-left: 4px; }
+.sala-trofeus { text-align: left; margin: 0 0 18px; }
+.sala-trofeus h2 { margin: 0 0 8px; font-size: var(--fs-14); color: var(--c-text-2); }
+.sala-trofeus ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.sala-trofeus li {
+  display: flex; align-items: center; gap: 10px; padding: 8px 10px;
+  border: 1px solid var(--border); border-radius: var(--radius); color: var(--c-gold);
+}
+.sala-trofeus li.atual { background: color-mix(in srgb, var(--c-gold) 10%, transparent); border-color: var(--c-gold); }
+.sala-trofeus li div { display: flex; flex-direction: column; color: var(--text); }
+.sala-trofeus li span { font-size: var(--fs-12); color: var(--c-text-2); }
+.sala-trofeus li.atual span { color: var(--c-gold); font-weight: var(--fw-bold); }
+.sala-trofeus-vazia { margin: 0; font-size: var(--fs-12); color: var(--c-text-3); }
