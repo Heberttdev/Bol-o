@@ -1,0 +1,29 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: America/Sao_Paulo
+    open-pull-requests-limit: 5
+    groups:
+      # Correções de segurança chegam juntas num PR só.
+      seguranca:
+        applies-to: security-updates
+        patterns: ["*"]
+      # Atualizações menores e patches agrupados; majors vêm separados para revisão.
+      menores:
+        applies-to: version-updates
+        update-types: [minor, patch]
+        patterns: ["*"]
+    commit-message:
+      prefix: chore(deps)
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: chore(ci)
