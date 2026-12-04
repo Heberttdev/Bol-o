@@ -227,6 +227,96 @@
       "team1": "Atlético-MG",
       "team2": "Vasco",
       "ground": "Arena MRV"
+    },
+    {
+      "id": "seriea-r38-flamengo-chapecoense",
+      "round": "Série A - Rodada 38",
+      "date": "2026-12-02",
+      "time": "21:30 UTC-3",
+      "team1": "Flamengo",
+      "team2": "Chapecoense",
+      "ground": "Maracanã"
+    },
+    {
+      "id": "seriea-r38-vasco-vitria",
+      "round": "Série A - Rodada 38",
+      "date": "2026-12-02",
+      "time": "21:30 UTC-3",
+      "team1": "Vasco",
+      "team2": "Vitória",
+      "ground": "São Januário"
+    },
+    {
+      "id": "seriea-r38-santos-botafogo",
+      "round": "Série A - Rodada 38",
+      "date": "2026-12-02",
+      "time": "21:30 UTC-3",
+      "team1": "Santos",
+      "team2": "Botafogo",
+      "ground": "Vila Belmiro"
+    },
+    {
+      "id": "seriea-r38-palmeiras-coritiba",
+      "round": "Série A - Rodada 38",
+      "date": "2026-12-02",
+      "time": "21:30 UTC-3",
+      "team1": "Palmeiras",
+      "team2": "Coritiba",
+      "ground": "Nubank Parque"
+    },
+    {
+      "id": "seriea-r38-bragantino-fluminense",
+      "round": "Série A - Rodada 38",
+      "date": "2026-12-02",
+      "time": "21:30 UTC-3",
+      "team1": "Bragantino",
+      "team2": "Fluminense",
+      "ground": "Cícero de Souza Marques"
+    },
+    {
+      "id": "seriea-r38-cruzeiro-internacional",
+      "round": "Série A - Rodada 38",
+      "date": "2026-12-02",
+      "time": "21:30 UTC-3",
+      "team1": "Cruzeiro",
+      "team2": "Internacional",
+      "ground": "Mineirão"
+    },
+    {
+      "id": "seriea-r38-grmio-mirassol",
+      "round": "Série A - Rodada 38",
+      "date": "2026-12-02",
+      "time": "21:30 UTC-3",
+      "team1": "Grêmio",
+      "team2": "Mirassol",
+      "ground": "Arena do Grêmio"
+    },
+    {
+      "id": "seriea-r38-athleticopr-sopaulo",
+      "round": "Série A - Rodada 38",
+      "date": "2026-12-02",
+      "time": "21:30 UTC-3",
+      "team1": "Athletico-PR",
+      "team2": "São Paulo",
+      "ground": "Arena da Baixada"
+    },
+    {
+      "id": "seriea-r38-bahia-atlticomg",
+      "round": "Série A - Rodada 38",
+      "date": "2026-12-02",
+      "time": "21:30 UTC-3",
+      "team1": "Bahia",
+      "team2": "Atlético-MG",
+      "ground": "Arena Fonte Nova"
+    },
+    {
+      "id": "seriea-r38-remo-corinthians",
+      "round": "Série A - Rodada 38",
+      "date": "2026-12-02",
+      "time": "21:30 UTC-3",
+      "team1": "Remo",
+      "team2": "Corinthians",
+      "ground": "Mangueirão"
     }
   ]
 }
