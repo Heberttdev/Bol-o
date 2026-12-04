@@ -13,6 +13,9 @@ import { competicaoDaFase, nomeCurtoDaFase, ordenarFases, fasesAtuaisPorCompetic
 import { formatarDataJogo } from "../utils/formatarData";
 import { obterStatusJogo, jogoTravado } from "../utils/jogo";
 import { useAgora } from "../hooks/useAgora";
+import { useTemporadas } from "../hooks/useTemporadas";
+import { situacaoDosCampeonatos, ordenarPorSituacao } from "../utils/temporada";
+import { FaixaCampeonatoEncerrado, SeloChipEncerrado } from "../components/CampeonatoEncerrado";
 
 const ATALHOS = [[1, 0], [1, 1], [2, 1], [2, 0]];
 const limitarGol = (n) => Math.max(0, Math.min(15, n));
@@ -415,13 +418,15 @@ function PalpiteScreen({ jogo, palpite, resultado, agora, onSalvar, onVoltar }) 
 export default function Jogos() {
   const [jogos, setJogos] = useState([]);
   const [faseSelecionada, setFaseSelecionada] = useState("Rodada atual");
-  const [competicao, setCompeticao] = useState("Todas");
+  // null = automático: abre no único campeonato com jogo pela frente.
+  const [competicaoEscolhida, setCompeticaoEscolhida] = useState(null);
   const [loading, setLoading] = useState(true);
   const [palpites, setPalpites] = useState({});
   const [resultados, setResultados] = useState({});
-  const [statusSelecionado, setStatusSelecionado] = useState("ativos");
+  const [statusEscolhido, setStatusEscolhido] = useState(null);
   const [toast, setToast] = useState(null);
   const agora = useAgora();
+  const temporadas = useTemporadas();
   const { user } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
@@ -499,7 +504,18 @@ export default function Jogos() {
     setTimeout(() => setToast(null), 3500);
   };
 
-  const competicoes = [...new Set(jogos.map((j) => competicaoDaFase(j.fase)))];
+  const situacao = situacaoDosCampeonatos({
+    jogos: Object.fromEntries(jogos.map((j) => [j.id, j])),
+    resultados,
+    temporadas,
+  });
+  const competicoes = ordenarPorSituacao([...new Set(jogos.map((j) => competicaoDaFase(j.fase)))], situacao);
+  const ativas = competicoes.filter((c) => !situacao[c]?.encerrado);
+  const competicao =
+    competicaoEscolhida ?? (ativas.length === 1 && competicoes.length > 1 ? ativas[0] : "Todas");
+  const infoCompeticao = competicao !== "Todas" ? situacao[competicao] : null;
+  // Campeonato encerrado não tem jogo aberto: mostra todos os jogos da rodada.
+  const statusSelecionado = statusEscolhido ?? (infoCompeticao?.encerrado ? "todos" : "ativos");
   const jogosDaCompeticao = competicao === "Todas" ? jogos : jogos.filter((j) => competicaoDaFase(j.fase) === competicao);
   const fasesOrdenadas = ordenarFases(jogosDaCompeticao);
   const fasesAtuais = fasesAtuaisPorCompeticao(jogosDaCompeticao, agora);
@@ -511,7 +527,8 @@ export default function Jogos() {
   const indiceFase = fasesOrdenadas.indexOf(faseEfetiva);
 
   const trocarCompeticao = (c) => {
-    setCompeticao(c);
+    setCompeticaoEscolhida(c);
+    setStatusEscolhido(null);
     setFaseSelecionada("Rodada atual");
   };
 
@@ -667,6 +684,7 @@ export default function Jogos() {
                     onClick={() => trocarCompeticao(c)}
                   >
                     {c}
+                    {situacao[c]?.encerrado && <SeloChipEncerrado />}
                   </button>
                 ))}
               </div>
@@ -700,12 +718,14 @@ export default function Jogos() {
                   <option value="Todas">Todas as rodadas</option>
                 </select>
               )}
-              <select value={statusSelecionado} onChange={(e) => setStatusSelecionado(e.target.value)} className="filter-select" aria-label="Situação dos jogos">
+              <select value={statusSelecionado} onChange={(e) => setStatusEscolhido(e.target.value)} className="filter-select" aria-label="Situação dos jogos">
                 <option value="ativos">Abertos e ao vivo</option>
                 <option value="encerrados">Encerrados</option>
                 <option value="todos">Todos</option>
               </select>
             </div>
+
+            <FaixaCampeonatoEncerrado info={infoCompeticao} uid={user?.uid} />
 
             {fechandoSemPalpite.length > 0 && (
               <button className="aviso-urgencia" onClick={() => navigate(`/jogos?jogo=${fechandoSemPalpite[0].id}`)}>

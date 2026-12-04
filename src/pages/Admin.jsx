@@ -15,7 +15,7 @@ import AdminBoloesEspeciais from "../components/AdminBoloesEspeciais";
 import { executarMigracoesAdmin, limparJogosOrfaos } from "../utils/migracoesAdmin";
 import { useAgora } from "../hooks/useAgora";
 import AdminTemporadas from "../components/AdminTemporadas";
-import { colisoesDeTemporada } from "../utils/temporada";
+import { analisarImportacao } from "../utils/temporada";
 import { competicaoDaFase, nomeCurtoDaFase, ordenarFases, fasesAtuaisPorCompeticao } from "../utils/fases";
 import {
   Settings,
@@ -209,22 +209,40 @@ export default function Admin() {
   }
 
   async function importarJogos(lista, nomeCompeticao) {
-    const jogos = lista || brasileirao.matches;
+    const lista0 = lista || brasileirao.matches;
     const nome = nomeCompeticao || "Brasileirão";
     if (importando) return;
     setImportando(true);
-    setProgresso({ feito: 0, total: jogos.length });
     try {
-      const snapJogos = await get(ref(database, "jogos"));
-      const novos = jogos.map((j) => ({ id: j.id, data: montarDataISO(j.date, j.time) }));
-      const colisoes = colisoesDeTemporada(snapJogos.val() || {}, novos);
-      if (colisoes.length) {
+      const [snapJogos, snapTemporadas] = await Promise.all([get(ref(database, "jogos")), get(ref(database, "temporadas"))]);
+      const novos = lista0.map((j) => ({ id: j.id, fase: j.group || j.round || "", data: montarDataISO(j.date, j.time) }));
+      const analise = analisarImportacao({ existentes: snapJogos.val() || {}, temporadas: snapTemporadas.val() || {}, novos });
+      if (analise.anterioresAtivas.length) {
+        const nomes = analise.anterioresAtivas.map((t) => t.nome).join(", ");
         exibirToast(
-          `${plural(colisoes.length, "jogo tem", "jogos têm")} o mesmo ID de um jogo de outra temporada. Na aba Temporadas, finalize o campeonato anterior e use "Tirar do ranking" antes de importar.`,
+          `${nomes} ainda está no ranking. Na aba Temporadas, finalize e use "Tirar do ranking" antes de importar a temporada nova.`,
           "error"
         );
         return;
       }
+      if (analise.colisoes.length) {
+        exibirToast(
+          `${plural(analise.colisoes.length, "jogo tem", "jogos têm")} o mesmo ID de um jogo de outra temporada. Na aba Temporadas, finalize o campeonato anterior e use "Tirar do ranking" antes de importar.`,
+          "error"
+        );
+        return;
+      }
+      if (!analise.validos.length) {
+        exibirToast(
+          `Os jogos deste arquivo são de temporada já arquivada. Rode "node gerar-jogos.js" para baixar a temporada nova e publique o app antes de importar.`,
+          "error"
+        );
+        return;
+      }
+      const idsValidos = new Set(analise.validos.map((n) => n.id));
+      const jogos = lista0.filter((j) => idsValidos.has(j.id));
+      const arquivados = analise.arquivados.length;
+      setProgresso({ feito: 0, total: jogos.length });
       let importados = 0;
       let ignorados = 0;
       const TAMANHO_LOTE = 20;
@@ -260,7 +278,7 @@ export default function Admin() {
         );
         setProgresso({ feito: Math.min(i + TAMANHO_LOTE, jogos.length), total: jogos.length });
       }
-      exibirToast(`✅ ${plural(importados, "jogo", "jogos")} do ${nome} ${importados === 1 ? "importado" : "importados"} com sucesso!${ignorados ? ` (${plural(ignorados, "jogo sem data válida ignorado", "jogos sem data válida ignorados")})` : ""}`, "success");
+      exibirToast(`✅ ${plural(importados, "jogo", "jogos")} do ${nome} ${importados === 1 ? "importado" : "importados"} com sucesso!${ignorados ? ` (${plural(ignorados, "jogo sem data válida ignorado", "jogos sem data válida ignorados")})` : ""}${arquivados ? ` ${plural(arquivados, "jogo de temporada arquivada ficou", "jogos de temporada arquivada ficaram")} de fora.` : ""}`, "success");
     } catch (error) {
       console.error(error);
       exibirToast("Erro ao importar jogos: " + error.message, "error");

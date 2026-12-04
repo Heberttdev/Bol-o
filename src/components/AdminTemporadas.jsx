@@ -74,7 +74,7 @@ function CartaoCampeonato({ plano, ocupado, onFinalizar, onLimpar }) {
         disabled={ocupado}
         onClick={() => onFinalizar(plano)}
       >
-        {ocupado ? "Finalizando..." : `Finalizar ${temporada.competicao}`}
+        {ocupado ? "Finalizando..." : `Finalizar ${temporada.nome}`}
       </Button>
     </Card>
   );
@@ -153,7 +153,7 @@ export default function AdminTemporadas({ exibirToast }) {
     const nome = plano.finalizada?.nome || plano.temporada.nome;
     const ok = window.confirm(
       `Tirar ${nome} do ranking?\n\n` +
-        `${plural(resumo.totalJogos, "jogo", "jogos")} e os palpites de ${plural(resumo.participantes, "participante", "participantes")} saem do Ranking Geral. A classificação final continua em "Temporadas" e uma cópia completa fica guardada no banco.\n\nFaça isso só na virada de temporada, antes de importar os jogos novos. Não dá para desfazer pelo app. Continuar?`
+        `${plural(resumo.totalJogos, "jogo", "jogos")} e os palpites de ${plural(resumo.participantes, "participante", "participantes")} saem do Ranking Geral. A classificação final continua em "Temporadas", cada jogador ainda vê os próprios palpites lá e uma cópia completa fica guardada no banco.\n\nFaça isso só na virada de temporada, antes de importar os jogos novos. Não dá para desfazer pelo app. Continuar?`
     );
     if (!ok) return;
     executar(plano, () => limparDoRanking(plano), `🗄️ ${nome} removido do ranking ativo.`);
@@ -171,8 +171,28 @@ export default function AdminTemporadas({ exibirToast }) {
       </div>
       <p className="temporada-meta temporada-ajuda">
         Cada campeonato tem o próprio campeão, contado só com os jogos dele. Finalizar registra o campeão em Temporadas e os pontos
-        continuam no Ranking Geral. Na virada do ano, antes de importar a temporada nova, use "Tirar do ranking".
+        continuam no Ranking Geral até a virada.
       </p>
+      <Card className="virada-roteiro">
+        <h4 className="linha-icone">
+          <Flag size={16} /> Virada de temporada
+        </h4>
+        <ol>
+          <li>Lance todos os resultados e clique em <strong>Finalizar</strong> em cada campeonato encerrado.</li>
+          <li>
+            Use <strong>Tirar do ranking</strong>: os pontos saem do Ranking Geral e a temporada fica arquivada (campeão,
+            classificação e palpites de cada jogador em Temporadas).
+          </li>
+          <li>
+            No computador, rode <code>node gerar-jogos.js</code> (ou <code>node scripts/gerar-champions.mjs</code>), faça build e
+            deploy.
+          </li>
+          <li>
+            Em Jogos, clique em <strong>Importar</strong>. O app recusa jogos de temporada já arquivada e não deixa misturar a
+            temporada nova com a antiga no ranking.
+          </li>
+        </ol>
+      </Card>
 
       {planos === null ? (
         <p className="linha-icone temporada-meta">

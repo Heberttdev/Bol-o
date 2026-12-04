@@ -12,7 +12,9 @@ import { getEscudo } from "../utils/escudos";
 import { montarEvolucao } from "../utils/evolucao";
 import { plural, formatarPosicao, formatarPontos } from "../utils/texto";
 import { formatarDataJogo, horaJogo, ehHoje } from "../utils/formatarData";
-import { Trophy, Medal, Ticket, Check } from "lucide-react";
+import { Trophy, Medal, Ticket, Check, Crown } from "lucide-react";
+import { situacaoDosCampeonatos } from "../utils/temporada";
+import { campeoesRecentes } from "../utils/trofeus";
 import Loading from "../components/Loading";
 import Button from "../components/ui/Button";
 import ListRow from "../components/ui/ListRow";
@@ -65,15 +67,16 @@ export default function Dashboard() {
   const [infoEvolucao, setInfoEvolucao] = useState(null);
   const [convitesPendentes, setConvitesPendentes] = useState(0);
   const [carregando, setCarregando] = useState(true);
+  const [encerrados, setEncerrados] = useState([]);
 
-  const snapshotData = useRef({ users: {}, bets: {}, resultados: {}, jogos: {} });
+  const snapshotData = useRef({ users: {}, bets: {}, resultados: {}, jogos: {}, temporadas: {} });
 
   useEffect(() => {
     if (!user) return;
 
     let initialCount = 0;
     const processarDashboard = () => {
-      const { users, bets, resultados, jogos: jogosObj } = snapshotData.current;
+      const { users, bets, resultados, jogos: jogosObj, temporadas } = snapshotData.current;
       const jogosList = Object.entries(jogosObj || {}).map(([id, j]) => ({ id, ...j }));
       const agora = Date.now();
 
@@ -150,19 +153,27 @@ export default function Dashboard() {
         setMeta({ tipo: "rumo", valor: Math.max(terceiro - meusPontos, 0) });
       }
 
+      // Campeonatos encerrados ainda no ranking ativo: destaque dos campeões até a virada de temporada.
+      const situacao = situacaoDosCampeonatos({ jogos: jogosObj, resultados, bets, perfis: users, temporadas });
+      // Depois de "Tirar do ranking", os campeões seguem em destaque por algumas semanas.
+      const ativos = Object.values(situacao).filter((s) => s.encerrado && s.campeoes.length > 0);
+      const nomesAtivos = new Set(ativos.map((s) => s.nome));
+      const recentes = campeoesRecentes(temporadas, agora).filter((t) => !nomesAtivos.has(t.nome));
+      setEncerrados([...ativos, ...recentes]);
+
       setInfoEvolucao(
         montarEvolucao({ users, bets, resultados, jogos: jogosList, uid: user.uid })
       );
 
       initialCount++;
-      if (initialCount >= 4) {
+      if (initialCount >= 5) {
         setCarregando(false);
         marcarComoPronto();
       }
     };
 
-    const refs = ["perfisPublicos", "resultados", "jogos"];
-    const chaves = ["users", "resultados", "jogos"];
+    const refs = ["perfisPublicos", "resultados", "jogos", "temporadas"];
+    const chaves = ["users", "resultados", "jogos", "temporadas"];
     const unsubs = refs.map((caminho, i) =>
       onValue(
         ref(database, caminho),
@@ -284,6 +295,32 @@ export default function Dashboard() {
           </section>
         ) : (
           <p className="tudo-palpitado"><Check size={16} /> Tudo palpitado</p>
+        )}
+
+        {!carregando && encerrados.length > 0 && (
+          <section className="dash-bloco" aria-label="Campeões dos campeonatos encerrados">
+            <div className="bloco-head">
+              <h2 className="secao-rotulo"><Crown size={15} /> Campeões da temporada</h2>
+              <Link to="/temporadas" className="ver-todos">Ver classificação</Link>
+            </div>
+            <div className="campeoes-lista">
+              {encerrados.map((s) => {
+                const souCampeao = s.campeoes.some((c) => c.uid === user.uid);
+                return (
+                  <ListRow key={s.nome} onClick={() => navigate("/temporadas")} className="campeao-linha">
+                    <Trophy size={20} className="campeao-taca" aria-hidden="true" />
+                    <span className="list-times">
+                      <span>{s.nome}</span>
+                      <span className="campeao-nome">
+                        {souCampeao ? "Você é o campeão!" : s.campeoes.map((c) => c.nome).join(", ")}
+                      </span>
+                    </span>
+                    <span className="num secao-resumo">{formatarPontos(s.campeoes[0].pontos)}</span>
+                  </ListRow>
+                );
+              })}
+            </div>
+          </section>
         )}
 
         <section className="dash-bloco">

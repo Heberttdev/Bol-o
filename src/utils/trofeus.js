@@ -48,3 +48,56 @@ export function trofeusPorUsuario(temporadas = {}) {
   );
   return porUid;
 }
+
+// Ano de início pelo ID ("seriea-2026" → 2026, "champions-2026-27" → 2026).
+export function anoDaTemporada(id) {
+  const m = /-(\d{4})(?:-\d{2})?$/.exec(id || "");
+  return m ? Number(m[1]) : null;
+}
+
+export function rankingDaTemporada(t) {
+  return lista(t?.ranking);
+}
+
+// Campanha do usuário em cada temporada encerrada: posição, pontos e título.
+export function campanhasDoUsuario(temporadas = {}, uid) {
+  if (!uid) return [];
+  return Object.values(temporadas)
+    .filter((t) => t?.id)
+    .map((t) => {
+      const ranking = lista(t.ranking);
+      const i = ranking.findIndex((r) => r.uid === uid);
+      if (i < 0) return null;
+      return {
+        id: t.id,
+        nome: t.nome,
+        posicao: i + 1,
+        total: ranking.length,
+        pontos: ranking[i].pontos || 0,
+        exatos: ranking[i].exatos || 0,
+        campeao: campeoesDaTemporada(t).includes(uid),
+        arquivadoEm: t.arquivadoEm || 0,
+      };
+    })
+    .filter(Boolean)
+    .sort((a, b) => b.arquivadoEm - a.arquivadoEm);
+}
+
+// Títulos já tirados do ranking ativo há pouco tempo: seguem em destaque no início.
+export function campeoesRecentes(temporadas = {}, agora = Date.now(), dias = 45) {
+  const limite = agora - dias * 24 * 60 * 60 * 1000;
+  return Object.values(temporadas)
+    .filter((t) => t?.id && t.removidoDoAtivoEm && t.removidoDoAtivoEm >= limite)
+    .map((t) => {
+      const ids = new Set(campeoesDaTemporada(t));
+      return {
+        id: t.id,
+        competicao: competicaoDaTemporada(t),
+        nome: t.nome,
+        campeoes: lista(t.ranking).filter((r) => ids.has(r.uid)),
+        arquivadoEm: t.arquivadoEm || 0,
+      };
+    })
+    .filter((t) => t.campeoes.length > 0)
+    .sort((a, b) => b.arquivadoEm - a.arquivadoEm);
+}

@@ -1,4 +1,5 @@
-import { Trophy } from "lucide-react";
+import { Medal, Trophy } from "lucide-react";
+import { formatarPontos, formatarPosicao } from "../utils/texto";
 
 function rotulo(t) {
   return `${t.atual ? "Atual campeão" : "Campeão"} — ${t.nome}${t.dividido ? " (título dividido)" : ""}`;
@@ -45,6 +46,28 @@ export function SalaDeTrofeus({ titulos = [] }) {
           ))}
         </ul>
       )}
+    </section>
+  );
+}
+
+// Histórico do usuário nas temporadas encerradas (perfil).
+export function HistoricoTemporadas({ campanhas = [] }) {
+  if (!campanhas.length) return null;
+  return (
+    <section className="campanhas" aria-label="Suas temporadas">
+      <h2 className="linha-icone"><Medal size={16} /> Suas temporadas</h2>
+      <ul>
+        {campanhas.map((c) => (
+          <li key={c.id} className={c.campeao ? "campea" : ""}>
+            <div>
+              <strong>{c.nome}</strong>
+              <br />
+              <span>{c.campeao ? "Campeão" : `${formatarPosicao(c.posicao)} de ${c.total}`}</span>
+            </div>
+            <strong className="num">{formatarPontos(c.pontos)}</strong>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }

@@ -41,3 +41,13 @@ export async function limparDoRanking(plano) {
   await set(ref(database, `arquivo/${plano.id}`), { ...plano.arquivo, arquivadoEm: existente.val().arquivadoEm || Date.now() });
   await update(ref(database), { ...plano.remocoes, [`temporadas/${plano.id}/removidoDoAtivoEm`]: Date.now() });
 }
+
+// Palpites do próprio usuário numa temporada já tirada do ranking ativo.
+export async function carregarMeusPalpitesArquivados(temporadaId, uid) {
+  const [jogos, resultados, meus] = await Promise.all([
+    lerNo(`arquivo/${temporadaId}/jogos`),
+    lerNo(`arquivo/${temporadaId}/resultados`),
+    lerNo(`arquivo/${temporadaId}/bets/${uid}`),
+  ]);
+  return { jogos, resultados, meus };
+}
