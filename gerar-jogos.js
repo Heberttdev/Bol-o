@@ -94,14 +94,22 @@ function lerEscudosExistentes(caminho) {
 }
 
 async function main() {
-  console.log("Buscando dados do Brasileirão 2026...\n");
+  console.log("Buscando dados do Brasileirão...\n");
 
   const [serieA, serieB] = await Promise.all([buscarSerie("a"), buscarSerie("b")]);
 
   const caminhoJogos = resolve(__dirname, "src/data/brasileirao.json");
   const caminhoEscudos = resolve(__dirname, "src/utils/escudos.js");
   const novos = [...serieA.jogos, ...serieB.jogos];
-  const porId = new Map(lerJogosExistentes(caminhoJogos).map((j) => [j.id, j]));
+  // Temporada nova na API: jogos de anos anteriores saem do arquivo (já ficam
+  // arquivados no banco pela aba Temporadas do Admin).
+  const anoAtual = Math.max(0, ...novos.map((j) => Number(String(j.date).slice(0, 4))).filter(Number.isFinite));
+  const existentes = lerJogosExistentes(caminhoJogos);
+  const mantidos = existentes.filter((j) => !anoAtual || Number(String(j.date).slice(0, 4)) >= anoAtual);
+  if (mantidos.length < existentes.length) {
+    console.log(`Temporada ${anoAtual}: ${existentes.length - mantidos.length} jogos de temporadas anteriores removidos do arquivo.`);
+  }
+  const porId = new Map(mantidos.map((j) => [j.id, j]));
   novos.forEach((j) => porId.set(j.id, j));
   const todos = [...porId.values()];
   const escudos = { ...lerEscudosExistentes(caminhoEscudos), ...serieA.escudos, ...serieB.escudos };

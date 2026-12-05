@@ -7,10 +7,16 @@ import { auth, database } from "../services/firebase";
 import { useAuth } from "../context/AuthContext";
 import Layout from "../components/Layout";
 import Avatar from "../components/Avatar";
+import { HistoricoTemporadas, SalaDeTrofeus } from "../components/Trofeus";
+import { useTrofeus } from "../hooks/useTrofeus";
+import { useTemporadas } from "../hooks/useTemporadas";
+import { campanhasDoUsuario } from "../utils/trofeus";
 import { fotoSegura, salvarPerfilPublico } from "../utils/perfilPublico";
 
 export default function Perfil() {
   const { user } = useAuth();
+  const trofeus = useTrofeus();
+  const temporadas = useTemporadas();
   const navigate = useNavigate();
 
   const [perfilDb, setPerfilDb] = useState(null);
@@ -97,6 +103,9 @@ export default function Perfil() {
             {role === "admin" ? <ShieldCheck size={14} /> : <User size={14} />}
             {role === "admin" ? "Administrador" : "Jogador"}
           </p>
+
+          <SalaDeTrofeus titulos={user ? trofeus[user.uid] : []} />
+          <HistoricoTemporadas campanhas={campanhasDoUsuario(temporadas, user?.uid)} />
 
           <form onSubmit={salvar} style={{ textAlign: "left", display: "flex", flexDirection: "column" }}>
             <label htmlFor="perfil-campo-1" style={{ fontSize: "var(--fs-12)", color: "var(--text-muted)", fontWeight: 500 }}>Nome</label>

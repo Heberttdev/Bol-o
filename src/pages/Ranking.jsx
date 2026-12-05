@@ -7,19 +7,24 @@ import { plural, formatarPosicao, formatarPontos } from "../utils/texto";
 import { database } from "../services/firebase";
 import { escutarPalpitesDoRanking } from "../services/palpites";
 import { useAuth } from "../context/AuthContext";
-import { competicaoDoJogo, competicoesEmAndamento } from "../utils/temporada";
+import { competicaoDoJogo, competicoesEmAndamento, situacaoDosCampeonatos, ordenarPorSituacao } from "../utils/temporada";
+import { FaixaCampeonatoEncerrado, SeloChipEncerrado } from "../components/CampeonatoEncerrado";
 import { Trophy, Medal, Crown, Loader2, Share2, TrendingUp, TrendingDown, Search } from "lucide-react";
 import Avatar from "../components/Avatar";
+import { SeloTrofeus } from "../components/Trofeus";
+import { useTrofeus } from "../hooks/useTrofeus";
 
 export default function Ranking() {
   const { user } = useAuth();
+  const trofeus = useTrofeus();
   const [ranking, setRanking] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [infoEvolucao, setInfoEvolucao] = useState(null);
+  const [evolucoes, setEvolucoes] = useState(null);
   const [busca, setBusca] = useState("");
   const [modo, setModo] = useState("geral");
   const [competicao, setCompeticao] = useState("Todas");
   const [competicoes, setCompeticoes] = useState([]);
+  const [situacao, setSituacao] = useState({});
   const [faseAtual, setFaseAtual] = useState(null);
   const [rotuloFase, setRotuloFase] = useState("");
   const [minhaLinhaVisivel, setMinhaLinhaVisivel] = useState(true);
@@ -32,12 +37,13 @@ export default function Ranking() {
     bets: {},
     resultados: {},
     jogos: {},
+    temporadas: {},
   });
 
   useEffect(() => {
     let initialCount = 0;
     const processarRanking = () => {
-      const { users, bets, resultados, jogos } = snapshotData.current;
+      const { users, bets, resultados, jogos, temporadas } = snapshotData.current;
       const listaJogos = Object.entries(jogos || {}).map(([id, j]) => ({ id, ...j }));
       const evolucao = montarEvolucao({ users, bets, resultados, jogos: listaJogos, uid: user?.uid });
       const fasePorJogo = {};
@@ -91,13 +97,33 @@ export default function Ranking() {
 
       listaRanking.sort((a, b) => b.pontos - a.pontos || b.exatos - a.exatos || a.nome.localeCompare(b.nome));
       setRanking(listaRanking);
-      setCompeticoes(competicoesEmAndamento({ jogos, resultados }));
-      if (user) setInfoEvolucao(evolucao);
+      const emAndamento = competicoesEmAndamento({ jogos, resultados });
+      const situacaoAtual = situacaoDosCampeonatos({ jogos, resultados, bets, perfis: users, temporadas });
+      setSituacao(situacaoAtual);
+      setCompeticoes(ordenarPorSituacao(emAndamento, situacaoAtual));
+      if (user) {
+        const porCompeticao = { Todas: evolucao };
+        emAndamento.forEach((c) => {
+          const daCompeticao = (jogoId) => competicaoDoJogo(jogoId, jogos[jogoId]) === c;
+          const betsDaCompeticao = {};
+          Object.entries(bets).forEach(([uid, palpites]) => {
+            betsDaCompeticao[uid] = Object.fromEntries(Object.entries(palpites || {}).filter(([id]) => daCompeticao(id)));
+          });
+          porCompeticao[c] = montarEvolucao({
+            users,
+            bets: betsDaCompeticao,
+            resultados,
+            jogos: listaJogos.filter((j) => daCompeticao(j.id)),
+            uid: user.uid,
+          });
+        });
+        setEvolucoes(porCompeticao);
+      }
       setFaseAtual(evolucao.faseAtual);
       setRotuloFase(evolucao.rotuloFaseAtual);
 
       initialCount++;
-      if (initialCount >= 4) {
+      if (initialCount >= 5) {
         setLoading(false);
       }
     };
@@ -150,7 +176,20 @@ export default function Ranking() {
       }
     );
 
+    const unsubTemporadas = onValue(
+      ref(database, "temporadas"),
+      (snap) => {
+        snapshotData.current.temporadas = snap.val() || {};
+        processarRanking();
+      },
+      (err) => {
+        console.error("Erro ao escutar temporadas no ranking:", err);
+        setLoading(false);
+      }
+    );
+
     return () => {
+      unsubTemporadas();
       unsubUsers();
       unsubBets();
       unsubResultados();
@@ -171,7 +210,23 @@ export default function Ranking() {
         })
         .sort((a, b) => b.pontos - a.pontos || b.exatos - a.exatos || a.nome.localeCompare(b.nome))
     : ranking;
+  const infoEvolucao = evolucoes ? evolucoes[competicaoAtiva] || evolucoes.Todas : null;
   const tituloCompeticao = competicaoAtiva === "Todas" ? "" : ` · ${competicaoAtiva}`;
+  const infoCompeticao = competicaoAtiva === "Todas" ? null : situacao[competicaoAtiva];
+  const encerrado = Boolean(infoCompeticao?.encerrado);
+  // Campeões dos campeonatos encerrados (oficiais ou pela classificação final).
+  // Na visão de um campeonato, só o título dele.
+  const titulosNoPodio = {};
+  Object.values(situacao).forEach((s) => {
+    if (!s.encerrado || (competicaoAtiva !== "Todas" && s.competicao !== competicaoAtiva)) return;
+    s.campeoes.forEach((c) => (titulosNoPodio[c.uid] ||= []).push(s.competicao));
+  });
+  const seloPodio = (uid) =>
+    titulosNoPodio[uid] ? (
+      <span className="podium-selo-campeao">
+        <Crown size={12} aria-hidden="true" /> Campeão · {titulosNoPodio[uid].join(", ")}
+      </span>
+    ) : null;
   const minhaPosicao = rankingExibido.findIndex((u) => u.uid === user?.uid) + 1;
   const meusDados = rankingExibido[minhaPosicao - 1];
   const temGrafico = Boolean(user && infoEvolucao);
@@ -200,7 +255,11 @@ export default function Ranking() {
     const linhas = rankingExibido
       .slice(0, 5)
       .map((u, i) => `${formatarPosicao(i + 1)} ${u.nome} - ${formatarPontos(u.pontos)}`);
-    const titulo = `${modoRodada ? `Ranking Bolão Green — ${rotuloFase}` : "Ranking Bolão Green"}${tituloCompeticao}`;
+    const titulo = modoRodada
+      ? `Ranking Bolão Green — ${rotuloFase}${tituloCompeticao}`
+      : encerrado
+        ? `Bolão Green — classificação final da ${infoCompeticao.nome}`
+        : `Ranking Bolão Green${tituloCompeticao}`;
     const texto = `🏆 *${titulo}*\n\n${linhas.join("\n")}\n\nParticipe você também!`;
     window.open(`https://wa.me/?text=${encodeURIComponent(texto)}`, "_blank", "noopener");
   };
@@ -239,7 +298,9 @@ export default function Ranking() {
                 ? modoRodada
                   ? "Pontos dos jogos de segunda a domingo — todas as competições"
                   : "Os melhores apostadores da plataforma"
-                : `Só os jogos da ${competicaoAtiva}: quem lidera aqui é o campeão do campeonato`}
+                : encerrado
+                  ? `Classificação final da ${infoCompeticao.nome}`
+                  : `Só os jogos da ${competicaoAtiva}: quem lidera aqui é o campeão do campeonato`}
             </p>
           </div>
           <button
@@ -269,7 +330,7 @@ export default function Ranking() {
               <section className="evo-card" ref={graficoRef}>
                 <div className="evo-top">
                   <h3>
-                    <TrendingUp size={16} /> Sua evolução
+                    <TrendingUp size={16} /> Sua evolução{tituloCompeticao}
                   </h3>
                   {infoEvolucao.delta != null && infoEvolucao.delta !== 0 && (
                     <span className={`delta-badge ${infoEvolucao.delta > 0 ? "up" : "down"}`}>
@@ -282,7 +343,7 @@ export default function Ranking() {
                 <div className="evo-resumo">
                   <div className="evo-resumo-pos">
                     <strong>{formatarPosicao(infoEvolucao.posicaoTotal)}</strong>
-                    <span>posição geral</span>
+                    <span>{competicaoAtiva === "Todas" ? "posição geral" : `posição na ${competicaoAtiva}`}</span>
                   </div>
                   <div className="evo-resumo-atual">
                     {infoEvolucao.faseAtual ? (
@@ -334,6 +395,7 @@ export default function Ranking() {
                     onClick={() => setCompeticao(c)}
                   >
                     {c === "Todas" ? "Todos os campeonatos" : c}
+                    {situacao[c]?.encerrado && <SeloChipEncerrado />}
                   </button>
                 ))}
               </div>
@@ -360,6 +422,8 @@ export default function Ranking() {
               </div>
             )}
 
+            {!modoRodada && <FaixaCampeonatoEncerrado info={infoCompeticao} uid={user?.uid} />}
+
             {rankingExibido.length >= 3 && (
               <div className="podium">
                 <div className="podium-card silver">
@@ -369,6 +433,7 @@ export default function Ranking() {
                     <Medal size={16} color="var(--c-silver)" style={{ position: "absolute", bottom: -3, right: -3, background: "var(--bg)", borderRadius: "50%", padding: 2 }} />
                   </div>
                   <h3>{rankingExibido[1]?.nome}</h3>
+                  {seloPodio(rankingExibido[1]?.uid)}
                   <span className="podium-pontos">{formatarPontos(rankingExibido[1]?.pontos)}</span>
                 </div>
 
@@ -380,6 +445,7 @@ export default function Ranking() {
                     <Medal size={18} color="currentColor" style={{ position: "absolute", bottom: -3, right: -3, background: "var(--bg)", borderRadius: "var(--r-pill)", padding: 2, color: "var(--c-gold)" }} />
                   </div>
                   <h3>{rankingExibido[0]?.nome}</h3>
+                  {seloPodio(rankingExibido[0]?.uid)}
                   <span className="podium-pontos">{formatarPontos(rankingExibido[0]?.pontos)}</span>
                 </div>
 
@@ -390,6 +456,7 @@ export default function Ranking() {
                     <Medal size={16} color="var(--c-bronze)" style={{ position: "absolute", bottom: -3, right: -3, background: "var(--bg)", borderRadius: "50%", padding: 2 }} />
                   </div>
                   <h3>{rankingExibido[2]?.nome}</h3>
+                  {seloPodio(rankingExibido[2]?.uid)}
                   <span className="podium-pontos">{formatarPontos(rankingExibido[2]?.pontos)}</span>
                 </div>
               </div>
@@ -435,6 +502,7 @@ export default function Ranking() {
                           (você)
                         </span>
                       )}
+                      <SeloTrofeus titulos={trofeus[usuario.uid]} />
                       {usuario.exatos > 0 && (
                         <span style={{ display: "block", fontSize: "var(--fs-12)", color: "var(--text-soft)", fontWeight: 500 }}>
                           {plural(usuario.exatos, "placar exato", "placares exatos")}

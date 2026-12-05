@@ -4,7 +4,8 @@ import { competicaoDaFase } from "./fases";
 export const COMPETICOES = [
   { nome: "Série A", slug: "seriea", prefixo: /^seriea-/ },
   { nome: "Série B", slug: "serieb", prefixo: /^serieb-/ },
-  { nome: "Liga dos Campeões", slug: "champions", prefixo: /^ucl-/ },
+  // Temporada europeia: começa em julho e termina no ano seguinte.
+  { nome: "Liga dos Campeões", slug: "champions", prefixo: /^ucl-/, virada: true },
 ];
 
 // Sem o jogo no banco, a competição vem do prefixo do ID. IDs legados com data
@@ -33,14 +34,28 @@ function anoDoJogo(jogo) {
   return Number.isFinite(ano) ? ano : null;
 }
 
-// Temporada que vira o ano (Champions 2026/27) leva os dois anos no nome e no ID.
-function rotulosDaTemporada(anos) {
-  if (!anos.length) return null;
-  const ini = Math.min(...anos);
-  const fim = Math.max(...anos);
-  if (ini === fim) return { id: `${fim}`, nome: `${fim}` };
-  const curto = String(fim).slice(-2);
-  return { id: `${ini}-${curto}`, nome: `${ini}/${curto}` };
+// Temporada a que um jogo pertence. Brasileirão: o ano. Temporada que vira o
+// ano (Champions 2026/27): de julho a junho, com os dois anos no nome e no ID.
+export function temporadaDoJogo(competicao, jogo) {
+  const ano = anoDoJogo(jogo);
+  if (!competicao || ano === null) return null;
+  const slug = slugDaCompeticao(competicao);
+  const virada = COMPETICOES.find((c) => c.nome === competicao)?.virada;
+  if (!virada) return { id: `${slug}-${ano}`, nome: `${competicao} ${ano}`, ordem: ano };
+  const ini = new Date(jogo.data).getMonth() >= 6 ? ano : ano - 1;
+  const curto = String(ini + 1).slice(-2);
+  return { id: `${slug}-${ini}-${curto}`, nome: `${competicao} ${ini}/${curto}`, ordem: ini };
+}
+
+// Temporadas de um campeonato presentes no ativo, da mais antiga para a mais nova.
+function temporadasPresentes(competicao, jogos) {
+  const porId = {};
+  Object.entries(jogos).forEach(([id, j]) => {
+    if (competicaoDoJogo(id, j) !== competicao) return;
+    const t = temporadaDoJogo(competicao, j);
+    if (t) porId[t.id] = t;
+  });
+  return Object.values(porId).sort((a, b) => a.ordem - b.ordem);
 }
 
 export function competicoesEmAndamento({ jogos = {}, resultados = {} }) {
@@ -75,18 +90,25 @@ export function campeoesDaClassificacao(ranking = []) {
 
 // Junta tudo o que pertence a um campeonato e monta o arquivo, a classificação
 // final (só com os jogos dele) e a lista de caminhos a remover do ranking ativo.
-export function planejarArquivamento({ competicao, jogos = {}, resultados = {}, bets = {}, perfis = {} }) {
-  const ids = new Set();
-  Object.entries(jogos).forEach(([id, j]) => {
-    if (competicaoDoJogo(id, j) === competicao) ids.add(id);
-  });
-  Object.keys(resultados).forEach((id) => {
-    if (!jogos[id] && competicaoDoJogo(id) === competicao) ids.add(id);
-  });
+// Sem `temporadaId`, planeja a temporada mais recente do campeonato. Resultados
+// legados sem jogo no banco ficam com a temporada mais antiga.
+export function planejarArquivamento({ competicao, temporadaId, jogos = {}, resultados = {}, bets = {}, perfis = {} }) {
+  const presentes = temporadasPresentes(competicao, jogos);
+  const alvo = (temporadaId && presentes.find((t) => t.id === temporadaId)) || presentes[presentes.length - 1] || null;
+  const ehMaisAntiga = alvo && presentes[0]?.id === alvo.id;
 
-  const rotulos = rotulosDaTemporada([...ids].map((id) => anoDoJogo(jogos[id])).filter(Boolean));
-  const id = rotulos ? `${slugDaCompeticao(competicao)}-${rotulos.id}` : null;
-  const nome = rotulos ? `${competicao} ${rotulos.nome}` : null;
+  const ids = new Set();
+  Object.entries(jogos).forEach(([jogoId, j]) => {
+    if (competicaoDoJogo(jogoId, j) === competicao && temporadaDoJogo(competicao, j)?.id === alvo?.id) ids.add(jogoId);
+  });
+  if (ehMaisAntiga) {
+    Object.keys(resultados).forEach((jogoId) => {
+      if (!jogos[jogoId] && competicaoDoJogo(jogoId) === competicao) ids.add(jogoId);
+    });
+  }
+
+  const id = alvo?.id || null;
+  const nome = alvo?.nome || null;
 
   const arquivoJogos = {};
   const arquivoResultados = {};
@@ -158,8 +180,13 @@ export function planejarArquivamento({ competicao, jogos = {}, resultados = {}, 
   };
 }
 
+// Um plano por temporada de cada campeonato (normalmente uma só por campeonato).
 export function planejarTodas(dados) {
-  return competicoesEmAndamento(dados).map((competicao) => planejarArquivamento({ ...dados, competicao }));
+  return competicoesEmAndamento(dados).flatMap((competicao) => {
+    const presentes = temporadasPresentes(competicao, dados.jogos || {});
+    if (!presentes.length) return [planejarArquivamento({ ...dados, competicao })];
+    return presentes.map((t) => planejarArquivamento({ ...dados, competicao, temporadaId: t.id }));
+  });
 }
 
 // Jogo novo cujo ID já existe com data de outro ano: importar por cima
@@ -172,4 +199,67 @@ export function colisoesDeTemporada(existentes = {}, novos = []) {
     const anoNovo = anoDoJogo(n);
     return anoAtual !== null && anoNovo !== null && anoAtual !== anoNovo;
   });
+}
+
+function campeoesDaTemporadaFinalizada(t) {
+  const ranking = Array.isArray(t?.ranking) ? t.ranking : Object.values(t?.ranking || {});
+  const ids = new Set(Array.isArray(t?.campeoes) ? t.campeoes : Object.values(t?.campeoes || {}));
+  return ranking.filter((r) => ids.has(r.uid));
+}
+
+// Situação de cada campeonato ainda no ranking ativo. Encerrado = todos os jogos
+// com resultado ou já finalizado no Admin. Campeão: o oficial (finalizado) ou,
+// com todos os resultados lançados e os palpites em mãos, o da classificação final.
+export function situacaoDosCampeonatos({ jogos = {}, resultados = {}, bets = {}, perfis = {}, temporadas = {} }) {
+  const situacao = {};
+  competicoesEmAndamento({ jogos, resultados }).forEach((competicao) => {
+    const plano = planejarArquivamento({ competicao, jogos, resultados, bets, perfis });
+    const finalizada = (plano.id && temporadas[plano.id]) || null;
+    const completo = plano.resumo.totalJogos > 0 && plano.resumo.semResultado === 0;
+    const encerrado = Boolean(finalizada) || completo;
+    let campeoes = [];
+    if (finalizada) campeoes = campeoesDaTemporadaFinalizada(finalizada);
+    else if (encerrado && plano.temporada) {
+      const ids = new Set(plano.temporada.campeoes);
+      campeoes = plano.temporada.ranking.filter((r) => ids.has(r.uid));
+    }
+    situacao[competicao] = {
+      competicao,
+      encerrado,
+      oficial: Boolean(finalizada),
+      nome: finalizada?.nome || plano.temporada?.nome || competicao,
+      campeoes,
+    };
+  });
+  return situacao;
+}
+
+// Confere uma importação contra o ativo e o histórico:
+// - colisoes: ID já existe com jogo de outro ano (bloqueia);
+// - anterioresAtivas: temporada antiga do mesmo campeonato ainda no ranking (bloqueia);
+// - arquivados: jogos de temporada já tirada do ranking (ficam de fora, não voltam).
+export function analisarImportacao({ existentes = {}, temporadas = {}, novos = [] }) {
+  const colisoes = colisoesDeTemporada(existentes, novos);
+  const arquivados = [];
+  const validos = [];
+  const anteriores = {};
+  novos.forEach((n) => {
+    const competicao = competicaoDoJogo(n.id, n);
+    const t = temporadaDoJogo(competicao, n);
+    if (t && temporadas[t.id]?.removidoDoAtivoEm) {
+      arquivados.push(n);
+      return;
+    }
+    validos.push(n);
+    if (!t) return;
+    temporadasPresentes(competicao, existentes).forEach((p) => {
+      if (p.ordem < t.ordem) anteriores[p.id] = { id: p.id, nome: p.nome, competicao };
+    });
+  });
+  return { colisoes, arquivados, validos, anterioresAtivas: Object.values(anteriores) };
+}
+
+// Campeonatos com jogo pela frente primeiro; encerrados no fim.
+export function ordenarPorSituacao(competicoes, situacao = {}) {
+  return [...competicoes].sort((a, b) => Number(Boolean(situacao[a]?.encerrado)) - Number(Boolean(situacao[b]?.encerrado)));
 }

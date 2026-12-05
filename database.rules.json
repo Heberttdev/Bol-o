@@ -84,7 +84,14 @@
 
     "arquivo": {
       ".read": "auth != null && root.child('users').child(auth.uid).child('role').val() == 'admin'",
-      ".write": "auth != null && root.child('users').child(auth.uid).child('role').val() == 'admin'"
+      ".write": "auth != null && root.child('users').child(auth.uid).child('role').val() == 'admin'",
+      "$temporadaId": {
+        "jogos": { ".read": "auth != null" },
+        "resultados": { ".read": "auth != null" },
+        "bets": {
+          "$uid": { ".read": "auth != null && auth.uid == $uid" }
+        }
+      }
     },
 
     "notificacoes": {
